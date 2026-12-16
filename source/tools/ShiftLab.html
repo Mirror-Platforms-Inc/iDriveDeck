@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Shift Lab · iDriveDeck</title>
+<style>
+:root{color-scheme:dark;--bg:#0b0f14;--box:#131a22;--line:#2a3543;--dim:#a1afbe;--ink:#f1f5fb;--ice:#76ebd2;--sky:#70baff;--gold:#ffbb70;--bad:#ff9385;--mono:ui-monospace,"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 "Segoe UI",system-ui,sans-serif}
+main{width:min(1190px,96%);margin:auto;padding-bottom:34px}
+h1,h2,h3,p{margin:0}h1{font-size:23px;letter-spacing:-.7px}h2{font-size:18px;letter-spacing:-.35px}h3{font-size:14px}
+p,small,.dim{color:var(--dim);overflow-wrap:anywhere}p{font-size:13px}strong{font-weight:630}
+header,.row,nav,.actions,.logo,.seg,.tools{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,.row{justify-content:space-between}header{padding:22px 0 18px;border-bottom:1px solid var(--line)}
+.logo{gap:13px}.logo svg{width:38px}.logo span{padding-left:14px;border-left:1px solid var(--line);color:var(--dim);font-weight:500}
+.eyebrow,.label,.pill,.stat small{font:600 11px/1.5 var(--mono);letter-spacing:1.15px;text-transform:uppercase;color:var(--dim)}
+.pill{color:var(--ice);border:1px solid #2b514c;border-radius:5px;padding:4px 8px}
+nav{gap:22px;margin:4px 0 20px;border-bottom:1px solid var(--line)}
+button,input,select{font:inherit;color:inherit;accent-color:var(--ice)}
+button,select,summary{cursor:pointer}button,select{border:1px solid #384657;background:#1b2531;font-weight:550;border-radius:7px;padding:8px 13px;font-size:13px}
+button:hover,select:hover{border-color:#718596;background:#233040}button:disabled{opacity:.4;cursor:default}
+button:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+button.primary{color:#08261f;background:var(--ice);border-color:var(--ice)}button.primary:hover{background:#9df2dd}
+nav button{border:0;border-bottom:2px solid transparent;border-radius:0;color:var(--dim);background:none;padding:13px 0 11px;font-size:14px}
+nav button[aria-pressed=true],nav button:hover{color:var(--ice);background:none;border-color:currentColor}
+nav p{margin-left:auto;font-size:12px}
+.seg{gap:3px;background:#0a1016;border:1px solid var(--line);border-radius:8px;padding:3px}
+.seg button{color:var(--dim);border:0;background:none;padding:5px 11px;border-radius:5px}
+.seg button[aria-pressed=true]{background:#253345;color:#fff}
+.grid{display:grid;grid-template-columns:minmax(0,1.03fr) minmax(0,1fr);gap:16px;align-items:start}
+.stack{display:grid;gap:16px;min-width:0}
+.panel{min-width:0;border:1px solid var(--line);border-radius:13px;background:var(--box);padding:19px}
+.intro{margin-bottom:16px;gap:14px}.intro p{margin-top:3px}
+.over{overflow:auto;margin:14px 0 9px}table{width:100%;border-collapse:collapse;font:13px var(--mono);text-align:right}
+th{font-weight:500;color:var(--dim);white-space:nowrap;font-size:12px}td,th{padding:5px 3px;text-align:center}
+td:first-child,th:first-child{text-align:left}td:last-child,th:last-child{padding-right:0}
+tbody tr{border-top:1px solid #222e39}
+td input{background:#0e151e;border:1px solid #293745;text-align:center;width:100%;min-width:54px;max-width:90px;border-radius:5px;padding:10px 2px;font-size:14px;appearance:textfield;-moz-appearance:textfield}
+td input::-webkit-inner-spin-button{appearance:none}
+td input.edited{border-color:#348270;color:var(--ice);background:#132926}
+td input:invalid{border-color:var(--bad)}
+th button{font:600 14px var(--mono);white-space:nowrap;background:none;border:0;padding:7px}
+tr.sel{background:#1b2733}tr.sel button{color:var(--ice)}
+.status{min-height:21px;color:var(--ice);font-size:13px}.error{color:var(--bad)!important}
+.tools{margin-top:14px;gap:7px}.tools button{padding:6px 10px}
+#chart{width:100%;display:block;margin:14px 0 10px}
+.legend{display:flex;gap:16px;align-items:center;flex-wrap:wrap;font-size:12px;color:var(--dim)}
+.legend span:before{display:inline-block;content:"";vertical-align:middle;width:20px;border-top:2px solid var(--ice);margin-right:6px}
+.legend .down:before{border-color:var(--gold)}.legend .ref:before{border-color:var(--dim);border-top-style:dashed}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-top:14px;padding-top:13px;border-top:1px solid var(--line)}
+.stat b,.number,output{font:600 18px var(--mono);display:block;margin-top:3px;font-variant-numeric:tabular-nums}
+.stat b{font-size:clamp(16px,1.6vw,21px)}
+.ice{color:var(--ice)}.gold{color:var(--gold)}.sky{color:var(--sky)}
+.control{display:grid;align-items:center;grid-template-columns:84px minmax(75px,1fr) 90px;gap:10px;margin-top:14px;font-size:13px}
+output{text-align:right;font-size:14px;margin:0}input[type=range]{margin:0;width:100%;cursor:pointer}
+.help{margin:16px 0}summary{font-weight:600}details p{margin-top:9px;max-width:92ch}code{color:#c1dfff}
+#notice{margin-bottom:12px;color:var(--ice)}
+#windshield{padding:22px 18px;border-radius:10px;margin-top:16px;background:radial-gradient(ellipse at 50% 100%,#0f272d 0%,#071118 60%,#070c11);border:1px solid #293b45}
+#rpmScale{display:flex;justify-content:space-between;color:#9ab2c3;font:12px var(--mono)}
+#bar{display:flex;gap:3px;margin:6px 0 22px;height:15px;transform:skewX(-18deg)}
+#bar i{flex:1;background:#1a3039;border-radius:1px}
+#bar i.on{background:var(--ice);box-shadow:0 0 7px #73ffdb45}
+#bar i.near{background:var(--gold)}#bar i.warn{background:#ff796d}
+.hudValues{display:grid;grid-template-columns:1.2fr 1fr 1.2fr;align-items:center;text-align:center;gap:8px}
+.hudValues b{display:block;font:600 clamp(23px,3vw,38px) var(--mono);letter-spacing:-1px}
+#hudGear{font-size:clamp(58px,6vw,86px);line-height:1.1;color:var(--ice);text-shadow:0 0 25px #76ebd222}
+#hint{text-align:center;font:600 12px var(--mono);margin-top:18px;min-height:16px;letter-spacing:2px}
+#trace{display:block;width:100%;margin:10px 0 0}
+#time{font:13px var(--mono)}#play{min-width:70px}
+#events{max-height:286px;overflow:auto}#events td{padding:7px 2px}#events button{padding:4px 9px;font:13px var(--mono)}
+#events thead{position:sticky;top:0;background:var(--box)}
+#events tbody tr.sel button{background:#193834}
+#events table{min-width:375px}
+footer{border-top:1px solid var(--line);padding-top:15px;color:var(--dim);font-size:12px}
+[hidden]{display:none!important}
+@media(max-width:930px){.grid{grid-template-columns:1fr}.panel{padding:15px}.control{grid-template-columns:72px 1fr 78px}main{width:min(96%,680px)}nav p{display:none}}
+@media(max-width:520px){.logo span{display:none}.pill{font-size:10px}.panel{padding:12px}header{padding:15px 0}.intro{margin-bottom:12px}.hudValues b{font-size:22px}.metrics .stat small{letter-spacing:.25px;font-size:10px}button,select{padding:7px 9px}.actions{gap:6px}#windshield{padding:18px 10px}#bar{gap:2px}nav{gap:15px;margin-bottom:14px}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div class="logo">
+    <svg viewBox="0 0 42 36" aria-hidden="true"><path d="M3 29L13 7M15 29L25 7M27 29L37 7" stroke="#76ebd2" stroke-width="6"/><path d="M27 29L31 20" stroke="#ffbb70" stroke-width="6"/></svg>
+    <h1>Shift Lab</h1><span>iDriveDeck</span>
+  </div>
+  <div class="pill">Offline simulator</div>
+</header>
+<nav aria-label="Workspace">
+  <button id="editTab" aria-pressed="true">Shift schedule</button>
+  <button id="replayTab" aria-pressed="false">HUD &amp; log replay</button>
+  <p>8-speed model &nbsp; / &nbsp; No vehicle connection</p>
+</nav>
+<div id="notice" role="status" hidden></div>
+<section id="edit">
+  <div class="row intro">
+    <div><h2>Shift thresholds</h2><p id="profileTitle">Synthetic example · Speeds in km/h</p></div>
+    <div class="actions">
+      <button id="loadProfile">Open profile</button>
+      <input type="file" id="profileFile" accept=".json" hidden>
+      <button id="save" class="primary">Save JSON</button>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="stack">
+      <article class="panel">
+        <div class="row">
+          <div class="seg"><button id="up" aria-pressed="true">Upshifts</button><button id="down" aria-pressed="false">Downshifts</button></div>
+          <span class="eyebrow">Pedal position →</span>
+        </div>
+        <div class="over"><table aria-label="Shift thresholds in kilometres per hour">
+          <thead><tr><th>Gear</th><th>0%</th><th>25%</th><th>50%</th><th>75%</th><th>100%</th></tr></thead>
+          <tbody id="matrix"></tbody>
+        </table></div>
+        <div id="valid" role="status" class="status"></div>
+        <p>Choose a gear pair to chart it. Highlighted cells differ from your reference.</p>
+        <div class="tools">
+          <button id="undo">Undo</button><button id="pin">Set reference</button><button id="revert">Restore reference</button>
+          <button id="reset">Example</button>
+        </div>
+      </article>
+      <article class="panel">
+        <div class="row"><h2>Compare profiles</h2><span class="eyebrow" id="diff"></span></div>
+        <p id="refLabel" style="margin-top:6px">Reference · Synthetic example</p>
+        <p style="margin-top:6px">Set the current values as a reference, then edit cells or open a second profile. Opening a profile keeps your reference.</p>
+      </article>
+    </div>
+    <div class="stack">
+      <article class="panel">
+        <div class="row"><h2 id="pairTitle">3 ↔ 4</h2><span class="eyebrow">Speed · km/h</span></div>
+        <svg id="chart" role="img" aria-label="Shift speeds by pedal position" viewBox="0 0 490 224"></svg>
+        <div class="legend"><span>Upshift</span><span class="down">Downshift</span><span class="ref">Reference</span></div>
+        <div class="metrics">
+          <div class="stat"><small>Up · km/h</small><b class="ice" id="upAt"></b></div>
+          <div class="stat"><small>Down · km/h</small><b id="downAt" class="gold"></b></div>
+          <div class="stat"><small>Gap · km/h</small><b id="gap"></b></div>
+        </div>
+      </article>
+      <article class="panel">
+        <div class="row"><h2>Test a shift</h2><label>Start gear &nbsp;<select id="startGear" aria-label="Starting gear"></select></label></div>
+        <label class="control">Pedal<input type="range" id="pedal" min="0" max="100" value="50"><output id="pedalOut"></output></label>
+        <label class="control">Speed<input type="range" id="speed" min="0" max="350" value="58"><output id="speedOut"></output></label>
+        <div class="metrics">
+          <div class="stat"><small>Reference</small><b id="refGear"></b></div>
+          <div class="stat"><small>Edited</small><b id="nextGear" class="ice"></b></div>
+          <div class="stat"><small>Decision</small><b id="decision"></b></div>
+        </div>
+        <p style="margin-top:12px">One simulated step from the starting gear. The chart follows the selected table row.</p>
+      </article>
+    </div>
+  </div>
+</section>
+<section id="replay" hidden>
+  <div class="row intro">
+    <div><h2>HUD preview</h2><p id="trackName">Synthetic drive</p></div>
+    <div class="actions">
+      <button id="demo">Use demo</button>
+      <button class="primary" id="loadLog">Open MHD CSV</button>
+      <input id="csvFile" type="file" accept=".csv,.txt,.tsv" hidden>
+    </div>
+  </div>
+  <div class="grid">
+    <div class="stack">
+      <article class="panel">
+        <div class="row"><span id="hudSource" class="eyebrow">Simulated readings</span>
+          <div class="seg"><button id="us" aria-pressed="true">US</button><button id="metric" aria-pressed="false">Metric</button></div>
+        </div>
+        <div id="windshield">
+          <div id="rpmScale"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8k</span></div>
+          <div id="bar" aria-hidden="true"></div>
+          <div class="hudValues">
+            <div><b id="rpm"></b><span class="label">RPM</span></div>
+            <div><b id="hudGear"></b><span class="label">Gear</span></div>
+            <div><b id="boost"></b><span class="label" id="boostUnit">Boost · psi</span></div>
+          </div>
+          <div id="hint"></div>
+        </div>
+        <div class="metrics">
+          <div class="stat"><small>Speed</small><b id="mph"></b></div>
+          <div class="stat"><small>Oil temp</small><b id="oil"></b></div>
+          <div class="stat"><small>Trans temp</small><b id="trans"></b></div>
+        </div>
+        <label class="control">RPM cue<input id="cue" type="range" min="3000" max="8000" step="100" value="5500"><output id="cueOut"></output></label>
+      </article>
+      <article class="panel">
+        <div class="row"><h3>RPM over time</h3><span id="time"></span></div>
+        <svg id="trace" role="img" aria-label="Recorded RPM over time with gear change markers" viewBox="0 0 500 85"></svg>
+        <input id="scrub" type="range" aria-label="Time in seconds" min="0" max="21" value="0" step="any">
+        <div class="row" style="margin-top:10px">
+          <div class="actions"><button class="primary" id="play">Play</button><button id="restart">Start over</button></div>
+          <select id="rate" aria-label="Playback rate"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+        </div>
+      </article>
+    </div>
+    <div class="stack">
+      <article class="panel">
+        <div class="row"><h2>One-step comparison</h2><span class="eyebrow" id="pedalNow"></span></div>
+        <div class="metrics">
+          <div class="stat"><small>Input gear</small><b id="gearNow"></b></div>
+          <div class="stat"><small>Reference</small><b id="refNow"></b></div>
+          <div class="stat"><small>Edited</small><b class="ice" id="projected"></b></div>
+        </div>
+        <p style="margin-top:12px" id="interpretation"></p>
+      </article>
+      <article class="panel">
+        <div class="row"><h2>Gear changes</h2><span class="eyebrow" id="count"></span></div>
+        <div id="events" class="over"></div>
+        <p>Jump to a time to inspect the change. RPM readings are the two adjacent samples. They do not measure shift duration.</p>
+        <div class="tools"><button id="prev">← Previous</button><button id="next">Next →</button></div>
+      </article>
+    </div>
+  </div>
+</section>
+<details class="panel help">
+  <summary>How the simulation works &amp; supported files</summary>
+  <p>This standalone iDriveDeck development tool uses a fictional 8-speed schedule. Each cell is the vehicle speed in km/h for a shift at the indicated accelerator-pedal position. Intermediate positions use linear interpolation. Above or at the upshift line the model shifts up. Below or at the downshift line it shifts down. The two lines for a gear pair define its hysteresis.</p>
+  <p>Model rules require 0–350 km/h, increasing speeds with gear, no decrease with pedal input and a minimum 3 km/h gap for each pair. These are design choices for this exercise. Passing them gives no assurance of vehicle safety. This model omits torque limits, clutch control, temperature protection, kickdown and adaptive logic.</p>
+  <p>Save changes as a <code>deck-shift-study</code> v1 JSON before closing. Files hold only this model's load points and thresholds. No xHP files or transmission firmware are accepted. This tool has no vehicle interface. Never use these numbers as a calibration.</p>
+  <p>For replay, open one MHD CSV up to 8 MB and 100,000 samples with an increasing Time column and an RPM column. Optional columns include Gear, Accel Ped. Pos. (%), Speed (mph or km/h), Boost (PSI or bar), Oil temp (*C or *F), and Transmission temp (*C or *F). Samples expire after 0.5 s. Dashes indicate missing or unsupported data. Files stay in this tab. The display is a desktop mockup.</p>
+</details>
+<footer>Shift Lab · 0.1 &nbsp; / &nbsp; Offline development tool · No vehicle writes · Save your work before closing</footer>
+</main>
+<script id="model">
+// Offline study only. Synthetic thresholds have no relationship to a factory calibration.
+const Shift = (() => {
+  const loads = [0, 25, 50, 75, 100];
+  const keys = ['format', 'version', 'unit', 'load', 'up', 'down'];
+  const arrayOf = (x, n) => Array.isArray(x) && x.length === n && Object.keys(x).length === n;
+  const within = (v, max) => Number.isFinite(v) && v >= 0 && v <= max;
+  const pair = (d, i) => d === 'up' ? (i + 1) + '→' + (i + 2) : (i + 2) + '→' + (i + 1);
+
+  function fresh() {
+    const up = Array.from({length: 7}, (_, i) => loads.map((_, j) => 15 + 12*i + j*(5 + 2*i)));
+    return {format: 'deck-shift-study', version: 1, unit: 'km/h', load: loads.slice(),
+            up, down: up.map(row => row.map(speed => speed - 9))};
+  }
+
+  function validate(p) {
+    if (!p || typeof p !== 'object' || Array.isArray(p) || Object.keys(p).length !== keys.length ||
+        !keys.every(k => Object.prototype.hasOwnProperty.call(p, k)) ||
+        p.format !== 'deck-shift-study' || p.version !== 1 || p.unit !== 'km/h')
+      return ['Expected a version 1 deck-shift-study profile in km/h with no extra fields.'];
+    if (!arrayOf(p.load, 5) || !loads.every((v, j) => p.load[j] === v))
+      return ['Load points must be 0, 25, 50, 75 and 100 percent.'];
+    const errors = [];
+    for (const d of ['up', 'down']) {
+      if (!arrayOf(p[d], 7)) return ['Expected seven ' + d + 'shift rows.'];
+      for (let i = 0; i < 7; i++) {
+        const row = p[d][i];
+        if (!arrayOf(row, 5)) return [pair(d, i) + ' needs five speeds.'];
+        for (let j = 0; j < 5; j++) {
+          if (!within(row[j], 350))
+            errors.push(pair(d, i) + ' at ' + loads[j] + '% needs a number from 0 to 350 km/h.');
+        }
+      }
+    }
+    if (errors.length) return errors;
+    for (let i = 0; i < 7; i++) {
+      for (let j = 0; j < 5; j++) {
+        const point = ' at ' + loads[j] + '%';
+        for (const d of ['up', 'down']) {
+          const row = p[d][i];
+          if (j && row[j] < row[j - 1])
+            errors.push(pair(d, i) + point + ' must not decrease as load rises.');
+          if (i && row[j] <= p[d][i - 1][j])
+            errors.push(pair(d, i) + point + ' must exceed ' + pair(d, i - 1) + '.');
+        }
+        if (p.up[i][j] < p.down[i][j] + 3)
+          errors.push(pair('up', i) + point + ' must be at least 3 km/h above ' + pair('down', i) + '.');
+      }
+    }
+    return errors;
+  }
+
+  function importJSON(text) {
+    if (typeof text !== 'string' || text.length > 65536) throw Error('Expected a small JSON profile.');
+    let p;
+    try { p = JSON.parse(text); } catch { throw Error('Cannot read this JSON profile.'); }
+    const errors = validate(p);
+    if (errors.length) throw Error(errors[0]);
+    return p;
+  }
+
+  // Call validate after edits. These functions sample an already validated profile.
+  function interpolate(p, d, i, load) {
+    if (!['up','down'].includes(d) || !Number.isInteger(i) || !within(i, 6) || !within(load, 100))
+      throw RangeError('Invalid direction, shift index or load.');
+    const row = p[d][i], j = Math.min(3, Math.floor(load / 25));
+    return row[j] + (row[j + 1] - row[j]) * ((load - loads[j]) / 25);
+  }
+
+  function next(p, gear, speed, load) {
+    if (!Number.isInteger(gear) || gear < 1 || gear > 8 || !within(speed, 350))
+      throw RangeError('Expected gear 1–8 and speed 0–350 km/h.');
+    if (gear < 8 && speed >= interpolate(p, 'up', gear - 1, load)) return gear + 1;
+    if (gear > 1 && speed <= interpolate(p, 'down', gear - 2, load)) return gear - 1;
+    return gear;
+  }
+  return {fresh, validate, interpolate, next, importJSON};
+})();
+
+// Parse a single MHD recording. Only channels with known units are displayed.
+function parseLog(text) {
+  const fail = message => { throw new Error(message); };
+  if (typeof text !== 'string' || text.length > 8 * 1024 * 1024 || text.includes('\0'))
+    fail('Select a text CSV up to 8 MB.');
+
+  // Single-line CSV fields, including escaped quotes and quoted delimiters.
+  function fields(line, sep) {
+    const cells = [];
+    let i = 0;
+    while (i <= line.length) {
+      let cell = '';
+      if (line[i] === '"') {
+        i++;
+        for (;;) {
+          if (i === line.length) return null;
+          const ch = line[i++];
+          if (ch !== '"') cell += ch;
+          else if (line[i] === '"') { cell += '"'; i++; }
+          else break;
+        }
+        if (i < line.length && line[i] !== sep) return null;
+      } else {
+        const start = i;
+        while (i < line.length && line[i] !== sep) {
+          if (line[i++] === '"') return null;
+        }
+        cell = line.slice(start, i);
+      }
+      cells.push(cell.trim());
+      i++;
+    }
+    return cells;
+  }
+
+  const rows = [];
+  let sep, header, ix, first;
+  let lineNo = 0;
+  for (const match of text.replace(/^\uFEFF/, '').matchAll(/[^\r\n]*(?:\r\n?|\n|$)/g)) {
+    lineNo++;
+    const line = match[0].replace(/[\r\n]+$/, '');
+    if (!line.trim() || /^\s*(#|\/\/)/.test(line)) continue;
+    if (line.length > 65536) fail(`Line ${lineNo} is too long.`);
+    if (!header) {
+      if (!/time/i.test(line) || !/rpm/i.test(line)) continue;
+      for (const delimiter of [',', ';', '\t']) {
+        const names = fields(line, delimiter)?.map(s => s.toLowerCase().replace(/[\s.()[\]*°º�_\/-]/g, ''));
+        if (!names) continue;
+        const find = re => names.findIndex(name => re.test(name));
+        const time = find(/^(?:log)?time(?:s|sec|seconds?|ms|msec|milliseconds?)?$/);
+        const rpm = find(/^(?:engine|enginespeed)?rpm(?:rpm)?$/);
+        if (time < 0 || rpm < 0) continue;
+        sep = delimiter;
+        header = names;
+        ix = { time, rpm, gear: find(/^(?:current|actual)?gear$/),
+          boost: find(/^boost(?:actual|gauge)?(?:psig?|bar|mbar|kpa|hpa)$/),
+          oil: find(/^(?:engine)?oiltemp(?:erature)?(?:deg)?[cf]$/),
+          trans: find(/^(?:transmission|trans|gearbox|atf)(?:oil)?temp(?:erature)?(?:deg)?[cf]$/),
+          pedal: find(/^(?:accelpedpos|accelpedalposition|acceleratorpedalposition|pedalposition|pedalpos)%$/),
+          speed: find(/^(?:vehicle)?speed(?:mph|kmh|kph|kmph)$/) };
+        break;
+      }
+      continue;
+    }
+    if (rows.length >= 100000) fail('Limit the log to 100,000 samples.');
+    const cells = fields(line, sep);
+    if (!cells || cells.length !== header.length) fail(`Malformed CSV row on line ${lineNo}.`);
+    function read(index, min, max, factor = 1, offset = 0) {
+      const value = sep === ',' ? cells[index] : cells[index]?.replace(',', '.');
+      if (!value || !/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(value)) return null;
+      const n = (Number(value) + offset) * factor;
+      return n >= min && n <= max ? n : null;
+    }
+    const temp = i => header[i]?.endsWith('f') ? read(i, -80, 300, 5 / 9, -32) : read(i, -80, 300);
+    const pressure = header[ix.boost] || '';
+    const psi = pressure.endsWith('mbar') || pressure.endsWith('hpa') ? 0.014503774
+      : pressure.endsWith('bar') ? 14.503774 : pressure.endsWith('kpa') ? 0.14503774 : 1;
+    const time = read(ix.time, -1e11, 1e11, /m(?:s|sec|illiseconds?)$/.test(header[ix.time]) ? .001 : 1);
+    if (time === null) fail(`Invalid time on line ${lineNo}.`);
+    first ??= time;
+    const t = time - first;
+    if (rows.length && t <= rows[rows.length - 1].t) fail(`Time must increase on line ${lineNo}.`);
+    const gear = read(ix.gear, 1, 8);
+    rows.push({ t, rpm: read(ix.rpm, 0, 12000), gear: Number.isInteger(gear) ? gear : null,
+      boost: read(ix.boost, -15, 150, psi), oil: temp(ix.oil), trans: temp(ix.trans),
+      pedal: read(ix.pedal, 0, 100), speed: read(ix.speed, 0, 300, /^(?:vehicle)?speedmph$/.test(header[ix.speed]) ? 1 : 1 / 1.609344) });
+  }
+  if (!header) fail('Expected Time and RPM columns in an MHD CSV.');
+  if (rows.length < 2 || !rows.some(row => row.rpm !== null)) fail('Need two samples and at least one RPM reading.');
+  return rows;
+}
+
+// These are simulated traces for exercising the display. No calibration data.
+function sampleDrive() {
+  const keys = [
+    // s, gear, mph, RPM, boost psi, pedal %
+    [0,2,21,2560,2.5,28], [1.8,2,34,4120,8.6,55], [3,2,46,5540,12.5,67],
+    [3.3,3,47,3820,7,62], [6,3,64,5190,11,62], [6.3,4,65,4100,6,52],
+    [8,4,72,4520,6.1,43], [8.3,5,72,3450,3,32], [11,5,74,3550,1.2,20],
+    [11.3,6,74,2840,0.8,16], [15,6,64,2460,-1,0], [17,6,52,2000,-2,0],
+    [17.3,5,51,2450,-2,0], [19,5,44,2110,0,16], [21,5,46,2200,1,22]
+  ];
+  let k = 0;
+  return Array.from({length:421}, (_, i) => {
+    const t = i / 20;
+    while (k < keys.length-2 && t >= keys[k+1][0]) k++;
+    const a = keys[k], b = keys[k+1], u = (t-a[0])/(b[0]-a[0]);
+    const lerp = j => a[j] + (b[j]-a[j])*u;
+    return {t, gear:a[1], rpm:lerp(3), speed:lerp(2), boost:lerp(4), pedal:lerp(5),
+            oil:96+t/15, trans:78+t/10};
+  });
+}
+
+// Index the last observation at or before t. Never interpolate across missing data.
+function rowIndex(rows, t) {
+  let lo = 0, hi = rows.length;
+  while (lo+1 < hi) {
+    const mid = (lo+hi) >> 1;
+    if (rows[mid].t <= t) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+const maxGap = 0.5;
+function sampleAt(rows, t) {
+  const r = rows[rowIndex(rows, t)];
+  return t < r.t || t-r.t > maxGap ? null : r;
+}
+function gearChanges(rows) {
+  const changes = [];
+  for (let i=1; i<rows.length; i++) {
+    const a = rows[i-1], b = rows[i];
+    if (b.t-a.t <= maxGap && a.gear && b.gear && a.gear !== b.gear) changes.push(i);
+  }
+  return changes;
+}
+// For comparison only, use logged accelerator position as the model's input.
+function estimate(profile, sample) {
+  if (!sample?.gear || sample.speed == null || sample.pedal == null) return null;
+  const kph = sample.speed * 1.609344;
+  if (kph > 350) return null;
+  return Shift.next(profile, sample.gear, kph, sample.pedal);
+}
+
+</script>
+<script id="ui">
+'use strict';
+const $ = id => document.getElementById(id);
+const put = (id, text) => { $(id).textContent = text; };
+const on = (id, fn) => { $(id).onclick = fn; };
+const toggle = (a,b,first) => {
+  $(a).setAttribute('aria-pressed',String(first));
+  $(b).setAttribute('aria-pressed',String(!first));
+};
+function notice(text = '', error = false) {
+  put('notice',text);
+  $('notice').hidden = !text;
+  $('notice').classList.toggle('error',error);
+}
+const fmt = (number, decimals = 0, suffix = '') =>
+  Number.isFinite(number) ? number.toFixed(decimals) + suffix : '—';
+const clone = p => JSON.parse(JSON.stringify(p));
+
+let profile = Shift.fresh(), reference = Shift.fresh(), direction = 'up', pair = 2;
+let name = 'Synthetic example', valid = true;
+const undo = [];
+function checkpoint() {
+  undo.push({profile:clone(profile),name});
+  if (undo.length > 100) undo.shift();
+}
+function replace(p, title) {
+  checkpoint();
+  profile = p;
+  name = title;
+  matrix();
+}
+function matrix() {
+  toggle('up','down',direction === 'up');
+  $('matrix').replaceChildren();
+  profile[direction].forEach((speeds,i) => {
+    const tr = document.createElement('tr');
+    const th = document.createElement('th');
+    const button = document.createElement('button');
+    const label = direction === 'up' ? (i+1)+' → '+(i+2) : (i+2)+' → '+(i+1);
+    button.textContent = label;
+    button.onclick = () => { pair = i; render(); };
+    th.append(button);
+    tr.append(th);
+    speeds.forEach((v,j) => {
+      const td = document.createElement('td');
+      const field = document.createElement('input');
+      field.type = 'number';
+      field.min = '0';
+      field.max = '350';
+      field.step = 'any';
+      field.required = true;
+      field.value = v ?? '';
+      field.setAttribute('aria-label',label+' at '+profile.load[j]+'%, km/h');
+      let touched = false;
+      field.onfocus = () => { touched = false; pair = i; render(); };
+      field.oninput = () => {
+        if (!touched) checkpoint();
+        touched = true;
+        speeds[j] = Number.isFinite(field.valueAsNumber) ? field.valueAsNumber : null;
+        pair = i;
+        notice();
+        render();
+      };
+      td.append(field);
+      tr.append(td);
+    });
+    $('matrix').append(tr);
+  });
+  render();
+}
+function plot(load) {
+  const svg = $('chart');
+  if (!valid) {
+    svg.innerHTML = '<text fill="#ff9385" x="245" y="112" text-anchor="middle">Resolve the schedule error to preview.</text>';
+    return;
+  }
+  const max = Math.ceil((Math.max(...profile.up[pair], ...reference.up[pair])+1)/20)*20;
+  const X = x => 43+4.26*x, Y = y => 191-174*y/max;
+  const points = (p,d) => p[d][pair].map((v,i) => [X(p.load[i]),Y(v)].join(','));
+  let s = '<g font-size="12" font-family="monospace" fill="#a1afbe">';
+  for (let i=0;i<=4;i++) {
+    const x=X(i*25), v=max*i/4, y=Y(v);
+    s += `<path d="M43 ${y}H469 M${x} 17V191" stroke="#2a3543"/>
+      <text x="34" y="${y+4}" text-anchor="end">${v}</text>
+      <text x="${x}" y="213" text-anchor="middle">${i*25}%</text>`;
+  }
+  s += '</g><polygon fill="#76ebd210" points="'+points(profile,'up').concat(points(profile,'down').reverse()).join(' ')+'"/>';
+  s += `<path d="M${X(load)} 12V191" stroke="#cadbea" stroke-dasharray="3 4"/>`;
+  for (const d of ['up','down']) {
+    const color = d === 'up' ? '#76ebd2' : '#ffbb70';
+    s += `<polyline fill="none" stroke="#a1afbe" stroke-width="1.6" stroke-dasharray="5 4" points="${points(reference,d).join(' ')}"/>
+      <polyline stroke-linejoin="round" fill="none" stroke="${color}" stroke-width="2.6" points="${points(profile,d).join(' ')}"/>`;
+    profile[d][pair].forEach((v,i) => {
+      s += `<circle cx="${X(i*25)}" cy="${Y(v)}" r="3.8" stroke-width="2" stroke="${color}" fill="#131a22"/>`;
+    });
+    s += `<circle cx="${X(load)}" cy="${Y(Shift.interpolate(profile,d,pair,load))}" r="5" fill="${color}"/>`;
+  }
+  svg.innerHTML = s;
+}
+function render() {
+  const errors = Shift.validate(profile);
+  valid = !errors.length;
+  let edits = 0;
+  for (const d of ['up','down']) {
+    profile[d].forEach((r,i) => r.forEach((v,j) => {
+      const changed = v !== reference[d][i][j];
+      if (changed) edits++;
+      if (d === direction) {
+        const row = $('matrix').children[i];
+        row.classList.toggle('sel',i === pair);
+        row.children[0].firstChild.setAttribute('aria-pressed',String(i === pair));
+        row.children[j+1].firstChild.classList.toggle('edited',changed);
+      }
+    }));
+  }
+  put('diff', edits+' / 70 changed');
+  put('profileTitle',name+' · Speeds in km/h');
+  $('valid').classList.toggle('error',!valid);
+  put('valid',valid ? 'All 70 cells pass the simulation checks.' : errors[0]);
+  $('pin').disabled = $('save').disabled = !valid;
+  $('undo').disabled = !undo.length;
+  $('revert').disabled = edits === 0;
+  probe();
+}
+function probe() {
+  const pedal = +$('pedal').value, speed = +$('speed').value, gear = +$('startGear').value;
+  put('pedalOut',pedal+'%');
+  put('speedOut',speed+' km/h');
+  put('pairTitle',(pair+1)+' ↔ '+(pair+2)+'  shift window');
+  const vals = ['up','down'].map(d=>valid ? Shift.interpolate(profile,d,pair,pedal) : NaN);
+  put('upAt',fmt(vals[0],1));
+  put('downAt',fmt(vals[1],1));
+  put('gap',fmt(vals[0]-vals[1],1));
+  plot(pedal);
+  put('refGear',gear+' → '+Shift.next(reference,gear,speed,pedal));
+  const g = valid ? Shift.next(profile,gear,speed,pedal) : null;
+  put('nextGear',valid ? gear+' → '+g : '—');
+  put('decision',!valid ? '—' : g > gear ? 'Upshift' : g < gear ? 'Downshift' : 'Hold');
+}
+for (let i=1;i<=8;i++) $('startGear').append(new Option(i,i));
+$('startGear').value = '3';
+for (let id of ['startGear','pedal','speed']) $(id).oninput = probe;
+for (let d of ['up','down']) on(d,()=>{ direction = d; matrix(); });
+on('pin',()=>{
+  reference = clone(profile);
+  put('refLabel','Reference · '+name+' (snapshot)');
+  render();
+  notice('Reference updated. Edit a cell or open another JSON to compare.');
+});
+on('undo',()=>{
+  if (undo.length) {
+    const prev = undo.pop();
+    name = prev.name; profile = prev.profile;
+    notice(); matrix();
+  }
+});
+on('reset',()=>{notice(); replace(Shift.fresh(),'Synthetic example');});
+on('revert',()=>{notice(); replace(clone(reference),'Reference copy');});
+on('save',()=>{
+  if (Shift.validate(profile).length) return;
+  const file = new Blob([JSON.stringify(profile,null,2)+'\n'],{type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(file);
+  a.download = 'shift-study.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+});
+function pickFile(button,input,maxBytes,apply) {
+  on(button,()=>$(input).click());
+  $(input).onchange = async () => {
+    const file = $(input).files[0];
+    if (!file) return;
+    $(input).value = '';
+    $(button).disabled = true;
+    pause();
+    try {
+      if (file.size > maxBytes) throw Error('File too large. Limit '+(maxBytes/1024)+' KB.');
+      const text = await file.text();
+      apply(text,file.name);
+      notice();
+    } catch (e) {
+      notice(e.message,true);
+    } finally { $(button).disabled = false; }
+  };
+}
+pickFile('loadProfile','profileFile',65536,(text,title)=>replace(Shift.importJSON(text),title));
+
+let rows, changes, duration, t = 0, metric = false, playing = false, frame = 0, last = 0;
+let eventPage = 0, selected = -1;
+const pageSize = 60;
+function openTrack(data,title,isDemo) {
+  pause();
+  rows = data;
+  changes = gearChanges(rows);
+  duration = rows[rows.length-1].t;
+  $('scrub').max = duration;
+  put('hudSource',isDemo ? 'Simulated readings' : 'Recorded readings');
+  put('trackName',title+' · '+rows.length.toLocaleString()+' samples · '+fmt(duration,2,' s'));
+  put('count',changes.length+' total');
+  eventPage = 0; selected = -1;
+  listEvents();
+  drawTrace();
+  seek(0);
+}
+function listEvents() {
+  const root = $('events');
+  root.replaceChildren();
+  if (!changes.length) {
+    put('events','No gear changes found in adjacent samples with usable gear data.');
+    return;
+  }
+  const table = document.createElement('table');
+  table.innerHTML = '<thead><tr><th>Time · s</th><th>Gear</th><th>RPM before</th><th>After</th><th>Δ RPM</th></tr></thead>';
+  const body = document.createElement('tbody');
+  const start = eventPage*pageSize;
+  for (let j=start; j < Math.min(start+pageSize,changes.length); j++) {
+    const index = changes[j];
+    const a = rows[index-1], b = rows[index];
+    const line = document.createElement('tr');
+    const delta = a.rpm != null && b.rpm != null ? b.rpm - a.rpm : null;
+    line.innerHTML = `<td><button>${fmt(b.t,2)}</button></td><td>${a.gear} → ${b.gear}</td>
+      <td>${fmt(a.rpm)}</td><td>${fmt(b.rpm)}</td><td>${delta > 0 ? '+' : ''}${fmt(delta)}</td>`;
+    line.firstChild.firstChild.onclick = () => jump(j);
+    body.append(line);
+  }
+  table.append(body);
+  root.append(table);
+  if (changes.length > pageSize) {
+    put('count',(start+1)+'–'+Math.min(start+pageSize,changes.length)+' of '+changes.length);
+  }
+}
+function drawTrace() {
+  const scale = Math.max(8000,rows.reduce((v,r)=>Math.max(v,r.rpm || 0),0));
+  const X = t=>(500*t/duration).toFixed(2);
+  // Keep the path bounded on long recordings and preserve gaps.
+  let path = '', previous = null, lastX = -1;
+  for (const r of rows) {
+    if (r.rpm == null) { previous = null; continue; }
+    const x = X(r.t);
+    const gap = !previous || r.t-previous.t > maxGap;
+    if (+x-lastX >= .25 || r.t === duration) {
+      path += (gap ? 'M':'L') + x + ' ' + (81-77*r.rpm/scale).toFixed(2);
+      lastX = +x;
+    } else if (gap) { previous = null; continue; }
+    previous = r;
+  }
+  const markers = new Set(changes.map(i=>Math.round(500*rows[i].t/duration)));
+  $('trace').innerHTML = '<path stroke="#2a3543" d="M0 42H500 M0 81H500"/>'+
+    Array.from(markers,x=>`<path d="M${x} 2V81" stroke="#ffbb70" opacity=".44" stroke-dasharray="2 3"/>`).join('')+
+    `<path stroke="#76ebd2" stroke-width="1.9" d="${path}" fill="none"/>
+      <line id="needle" y1="0" y2="83" stroke="white" stroke-width="2"/>`;
+}
+function seek(time) {
+  t = Math.max(0,Math.min(duration,time));
+  const r = sampleAt(rows,t), rpm = r?.rpm, target = +$('cue').value;
+  $('scrub').value = t;
+  put('time',fmt(t,2)+' / '+fmt(duration,2,' s'));
+  const x = Math.max(1,Math.min(499,500*t/duration));
+  $('needle').setAttribute('x1',x);
+  $('needle').setAttribute('x2',x);
+  put('rpm',fmt(rpm));
+  put('boost',metric && r?.boost != null ? fmt(r.boost/14.503774,2) : fmt(r?.boost,1));
+  put('boostUnit',metric ? 'Boost · bar' : 'Boost · psi');
+  put('hudGear',fmt(r?.gear));
+  put('mph',metric && r?.speed != null ? fmt(r.speed*1.609344,0,' km/h') : fmt(r?.speed,0,' mph'));
+  const temp = c => c == null ? '—' : metric ? fmt(c,0,' °C') : fmt(c*1.8+32,0,' °F');
+  put('oil',temp(r?.oil)); put('trans',temp(r?.trans));
+  put('cueOut',target+' rpm');
+  put('hint',!r ? 'SAMPLE GAP' : rpm == null ? 'NO RPM' : rpm >= target ? 'RPM CUE' : ' ');
+  $('hint').classList.toggle('error',rpm >= target);
+  for (let i=0;i<40;i++) {
+    const value = (i+1)*200;
+    $('bar').children[i].className = value > (rpm || 0) ? '' :
+      'on'+(value >= target ? ' warn' : value > target-800 ? ' near' : '');
+  }
+  put('gearNow',fmt(r?.gear));
+  put('pedalNow',r?.pedal == null ? 'Pedal —' : fmt(r.pedal,0,'% pedal'));
+  const predicted = valid ? estimate(profile,r) : null;
+  put('refNow',fmt(estimate(reference,r)));
+  put('projected',fmt(predicted));
+  put('interpretation',!valid ? 'Fix the schedule errors to compare edits.' : predicted == null ?
+    'Comparison needs gear, speed within the model range, and accelerator position at the same time.' :
+    'Both models start from this sample’s gear, speed and pedal. The HUD always shows the original readings.');
+  let lo=0, hi=changes.length;
+  while (lo < hi) {
+    const mid = (lo+hi)>>1;
+    if (rows[changes[mid]].t <= t) lo=mid+1;
+    else hi=mid;
+  }
+  if (selected !== lo-1) {
+    selected = lo-1;
+    const page = Math.max(0,Math.floor(selected/pageSize));
+    if (page !== eventPage) { eventPage = page; listEvents(); }
+    $('events').querySelectorAll('tbody tr').forEach((line,i)=>{
+      line.classList.toggle('sel',selected === i+page*pageSize);
+    });
+  }
+  $('prev').disabled = !changes.length || t <= rows[changes[0]].t;
+  $('next').disabled = lo >= changes.length;
+}
+function jump(index) {
+  if (index < 0 || index >= changes.length) return;
+  pause();
+  seek(rows[changes[index]].t);
+}
+function pause() {
+  playing = false;
+  cancelAnimationFrame(frame);
+  put('play','Play');
+}
+function tick(now) {
+  if (!playing) return;
+  seek(t+Math.max(0,now-last)*Number($('rate').value)/1000);
+  last = now;
+  if (t >= duration) pause();
+  else frame = requestAnimationFrame(tick);
+}
+function showReplay(show) {
+  pause();
+  notice();
+  $('edit').hidden = show;
+  $('replay').hidden = !show;
+  toggle('editTab','replayTab',!show);
+  if (show) seek(t);
+}
+for (let i=0;i<40;i++) $('bar').append(document.createElement('i'));
+on('editTab',()=>showReplay(false));
+on('replayTab',()=>showReplay(true));
+on('play',()=>{
+  if (playing) { pause(); return; }
+  if (t >= duration) seek(0);
+  playing = true;
+  put('play','Pause');
+  last = performance.now();
+  frame = requestAnimationFrame(tick);
+});
+on('restart',()=>{pause();seek(0);});
+on('next',()=>jump(selected+1));
+on('prev',()=>jump(selected >= 0 && t > rows[changes[selected]].t ? selected : selected-1));
+on('demo',()=>{notice(); openTrack(sampleDrive(),'Synthetic drive',true);});
+for (const id of ['us','metric']) on(id,()=>{
+  metric = id === 'metric';
+  toggle('us','metric',!metric);
+  seek(t);
+});
+$('scrub').oninput = ()=>{pause();seek(+$('scrub').value);};
+$('cue').oninput = ()=>seek(t);
+document.addEventListener('visibilitychange',()=>{if (document.hidden) pause();});
+pickFile('loadLog','csvFile',8*1024*1024,(text,title)=>openTrack(parseLog(text),title,false));
+matrix();
+openTrack(sampleDrive(),'Synthetic drive',true);
+
+</script>
+</body>
+</html>
