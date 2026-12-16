@@ -11,8 +11,8 @@ const path = require('node:path');
 const html = fs.readFileSync(path.join(__dirname, 'ShiftLab.html'), 'utf8');
 const source = html.match(/<script\b[^>]*\bid=["']model["'][^>]*>([\s\S]*?)<\/script>/i);
 assert.ok(source, 'Expected the inline ShiftLab model');
-const {Shift: S, parseLog, sampleDrive, rowIndex, sampleAt, gearChanges, estimate} =
-  vm.runInNewContext(source[1] + '\n;({Shift, parseLog, sampleDrive, rowIndex, sampleAt, gearChanges, estimate})', {},
+const {Shift: S, parseLog, sampleDrive, rowIndex, sampleAt, gearChanges, estimate, shiftBaseline} =
+  vm.runInNewContext(source[1] + '\n;({Shift, parseLog, sampleDrive, rowIndex, sampleAt, gearChanges, estimate, shiftBaseline})', {},
     {filename: 'ShiftLab.html#model', timeout: 2000});
 
 const close = (n, expected) => assert.ok(Math.abs(n - expected) < 0.00001);
@@ -194,4 +194,64 @@ test('estimate converts speed to km/h, respects zero load and requires all input
     assert.equal(estimate(p, {...sample, [field]:null}), null);
   assert.equal(estimate(p, null), null);
   assert.equal(estimate(p, {...sample, speed:220}), null);
+});
+
+function recording(gears) {
+  return gears.map((gear,i)=>({gear,t:i/10,speed:20+i,pedal:20,rpm:1800+i,trans:null}));
+}
+
+test('baseline separates directions, tags the demo and groups the last old-gear readings',()=>{
+  const demo = shiftBaseline(sampleDrive(),true);
+  assert.equal(demo.source,'demo');
+  assert.equal(demo.kept,5);
+  assert.equal(demo.summaries.at(-1).from,6);
+  const data = recording([2,2,3,3,2,2,3,3]);
+  data[1].trans = 86;
+  const r = shiftBaseline(data);
+  assert.equal(r.source,'recording');
+  assert.equal(r.kept,3);
+  assert.equal(r.summaries.length,2);
+  assert.deepEqual({...r.summaries[0]}, {from:2,to:3,n:2,pedalMin:20,pedalMax:40,
+    minMph:21,maxMph:25,medianMph:23,medianRPM:1803,medianTransC:86,transCount:1});
+  assert.equal(r.summaries[1].medianTransC,null);
+  assert.equal(r.summaries[1].medianMph,23);
+});
+
+test('baseline rejects unsupported changes, sparse readings and gaps without filling them',()=>{
+  const testCase = (gears,change,counts) => {
+    const data = recording(gears);
+    change(data);
+    const r = shiftBaseline(data);
+    assert.equal(r.kept,0);
+    assert.deepEqual({...r.rejected},{gap:0,skip:0,unstable:0,missing:0,...counts});
+  };
+  testCase([1,1,3,3],()=>{},{skip:1});
+  testCase([3,3,2,3,3],()=>{},{unstable:2});
+  testCase([3,3,null,4,4],()=>{},{});
+  testCase([3,3,4,4],a=>{a[2].t=2;a[3].t=2.1;},{gap:1});
+  testCase([3,3,4,4],a=>{a[3].t=1;},{unstable:1});
+  for (const k of ['speed','rpm','pedal']) testCase([2,2,3,3],a=>{a[1][k]=null;},{missing:1});
+});
+
+test('baseline keeps pedal endpoints separate and never substitutes throttle for pedal',()=>{
+  const data = recording([2,2,3,3,2,2,3,3]);
+  data[1].pedal = 0;
+  data[5].pedal = 100;
+  const r = shiftBaseline(data);
+  assert.deepEqual(Array.from(r.summaries,s=>s.pedalMin),[0,80,20]);
+  const csv = 'Time,RPM,Gear,Speed (mph),Throttle Position (%)\n0,900,1,4,8\n.1,900,1,4,8\n.2,900,2,4,8\n.3,900,2,4,8';
+  const noPedal = shiftBaseline(parseLog(csv));
+  assert.equal(noPedal.kept,0);
+  assert.equal(noPedal.available.pedal,0);
+});
+
+test('baseline summary omits metadata and unrelated fields, and cannot load as a schedule',()=>{
+  const rows = parseLog('# private-identifier\nTime,RPM,Gear,Speed (km/h),Accel Ped. Pos. (%),Note\n0,1700,1,9,22,private-tag\n.1,1800,1,10,22,private-tag\n.2,1500,2,11,22,private-tag\n.3,1400,2,12,22,private-tag');
+  rows[1].secret = 'private-field';
+  const r = shiftBaseline(rows);
+  assert.equal(r.kept,1);
+  close(r.summaries[0].medianMph,10/1.609344);
+  const json = JSON.stringify(r);
+  assert.doesNotMatch(json,/private|secret|Note/);
+  assert.throws(()=>S.importJSON(json));
 });
