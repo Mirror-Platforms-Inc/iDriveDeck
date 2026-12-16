@@ -73,6 +73,12 @@ output{text-align:right;font-size:14px;margin:0}input[type=range]{margin:0;width
 #events thead{position:sticky;top:0;background:var(--box)}
 #events tbody tr.sel button{background:#193834}
 #events table{min-width:375px}
+#observed{margin-top:16px}
+#observed p{margin-top:9px}
+#baselineTable{max-height:330px}
+#baselineTable table{min-width:665px}
+#baselineTable th,#baselineTable td{padding:10px 4px}
+#baselineTable thead{position:sticky;top:0;background:var(--box)}
 footer{border-top:1px solid var(--line);padding-top:15px;color:var(--dim);font-size:12px}
 [hidden]{display:none!important}
 @media(max-width:930px){.grid{grid-template-columns:1fr}.panel{padding:15px}.control{grid-template-columns:72px 1fr 78px}main{width:min(96%,680px)}nav p{display:none}}
@@ -212,6 +218,24 @@ footer{border-top:1px solid var(--line);padding-top:15px;color:var(--dim);font-s
       </article>
     </div>
   </div>
+  <article class="panel" id="observed">
+    <div class="row">
+      <div class="actions"><h2>Observed shift baseline</h2><span class="pill" id="baselineLabel"></span></div>
+      <button id="report">Save summary JSON</button>
+    </div>
+    <p>Use one log per drive mode. Each row groups the final sample before a recorded gear change by accelerator position. A single event gives one observation. It cannot establish a shift threshold.</p>
+    <div class="metrics">
+      <div class="stat"><small>Included</small><b id="kept" class="ice"></b></div>
+      <div class="stat"><small>Excluded</small><b id="dropped" class="gold"></b></div>
+      <div class="stat"><small>Gaps over 0.5 s</small><b id="gapCount"></b></div>
+    </div>
+    <p id="issues" role="status" class="gold"></p>
+    <div id="baselineTable" class="over"></div>
+    <h3>Usable samples by channel</h3>
+    <p id="coverage"></p>
+    <p>Only adjacent gear changes with two consecutive readings on each side qualify. Missing gear readings break the sequence. Pedal bands include their lower bound, and the final band includes 100%. Transmission temperature is optional. Its count appears in parentheses.</p>
+    <p>Summary files contain aggregate readings and counts only. File names, comments and individual samples stay out of the report. The simulation profile stays separate.</p>
+  </article>
 </section>
 <details class="panel help">
   <summary>How the simulation works &amp; supported files</summary>
@@ -220,7 +244,7 @@ footer{border-top:1px solid var(--line);padding-top:15px;color:var(--dim);font-s
   <p>Save changes as a <code>deck-shift-study</code> v1 JSON before closing. Files hold only this model's load points and thresholds. No xHP files or transmission firmware are accepted. This tool has no vehicle interface. Never use these numbers as a calibration.</p>
   <p>For replay, open one MHD CSV up to 8 MB and 100,000 samples with an increasing Time column and an RPM column. Optional columns include Gear, Accel Ped. Pos. (%), Speed (mph or km/h), Boost (PSI or bar), Oil temp (*C or *F), and Transmission temp (*C or *F). Samples expire after 0.5 s. Dashes indicate missing or unsupported data. Files stay in this tab. The display is a desktop mockup.</p>
 </details>
-<footer>Shift Lab · 0.1 &nbsp; / &nbsp; Offline development tool · No vehicle writes · Save your work before closing</footer>
+<footer>Shift Lab · 0.2 &nbsp; / &nbsp; Offline development tool · No vehicle writes · Save your work before closing</footer>
 </main>
 <script id="model">
 // Offline study only. Synthetic thresholds have no relationship to a factory calibration.
@@ -445,6 +469,54 @@ function estimate(profile, sample) {
   return Shift.next(profile, sample.gear, kph, sample.pedal);
 }
 
+// Summarize observations independently from the editor. No fitting or extrapolation.
+function shiftBaseline(data, demo = false) {
+  const channels = ['gear','rpm','speed','pedal','trans'];
+  const available = Object.fromEntries(channels.map(k=>[k,0]));
+  const rejected = {gap:0, skip:0, unstable:0, missing:0};
+  const groups = new Map();
+  let kept = 0, gaps = 0;
+  for (let i=0; i<data.length; i++) {
+    const a = data[i-1], b = data[i];
+    for (const k of channels) if (Number.isFinite(b[k])) available[k]++;
+    if (!a) continue;
+    const gap = b.t-a.t > maxGap;
+    if (gap) gaps++;
+    if (!a.gear || !b.gear || a.gear === b.gear) continue;
+    if (gap) { rejected.gap++; continue; }
+    if (Math.abs(a.gear-b.gear) !== 1) { rejected.skip++; continue; }
+    // Two consecutive samples on each side filter out single-frame gear noise.
+    const prev = data[i-2], next = data[i+1];
+    if (prev?.gear !== a.gear || next?.gear !== b.gear ||
+        a.t-prev.t > maxGap || next.t-b.t > maxGap) {
+      rejected.unstable++;
+      continue;
+    }
+    if (![a.speed,a.pedal,a.rpm].every(Number.isFinite)) { rejected.missing++; continue; }
+    const pedalMin = Math.min(80,Math.floor(a.pedal/20)*20);
+    const key = [a.gear,b.gear,pedalMin].join('/');
+    if (!groups.has(key)) groups.set(key,{from:a.gear,to:b.gear,pedalMin,points:[]});
+    groups.get(key).points.push(a);
+    kept++;
+  }
+  function median(sorted) {
+    if (!sorted.length) return null;
+    const m = Math.floor(sorted.length/2);
+    return (sorted[m]+sorted[Math.floor((sorted.length-1)/2)])/2;
+  }
+  const summaries = Array.from(groups.values(),({from,to,pedalMin,points})=>{
+    const readings = key => points.map(p=>p[key]).filter(Number.isFinite).sort((a,b)=>a-b);
+    const speed = readings('speed'), trans = readings('trans');
+    return {from,to,pedalMin,pedalMax:pedalMin+20,n:points.length,
+            medianMph:median(speed),minMph:speed[0],maxMph:speed.at(-1),
+            medianRPM:median(readings('rpm')),medianTransC:median(trans),transCount:trans.length};
+  }).sort((a,b)=>(b.to-b.from)-(a.to-a.from)||a.from-b.from||a.pedalMin-b.pedalMin);
+  // Only fixed labels and aggregates leave this function. No file name, comments or raw samples.
+  return {format:'deck-observed-shifts',version:1,source:demo?'demo':'recording',
+          sample:'last reading before gear change',pedalBands:'lower inclusive, upper exclusive except 100%',
+          maxGapSeconds:maxGap,rows:data.length,available,gaps,kept,rejected,summaries};
+}
+
 </script>
 <script id="ui">
 'use strict';
@@ -606,13 +678,16 @@ on('reset',()=>{notice(); replace(Shift.fresh(),'Synthetic example');});
 on('revert',()=>{notice(); replace(clone(reference),'Reference copy');});
 on('save',()=>{
   if (Shift.validate(profile).length) return;
-  const file = new Blob([JSON.stringify(profile,null,2)+'\n'],{type:'application/json'});
+  saveJSON(profile,'shift-study.json');
+});
+function saveJSON(value,filename) {
+  const file = new Blob([JSON.stringify(value,null,2)+'\n'],{type:'application/json'});
   const a = document.createElement('a');
   a.href = URL.createObjectURL(file);
-  a.download = 'shift-study.json';
+  a.download = filename;
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),30000);
-});
+}
 function pickFile(button,input,maxBytes,apply) {
   on(button,()=>$(input).click());
   $(input).onchange = async () => {
@@ -636,10 +711,49 @@ pickFile('loadProfile','profileFile',65536,(text,title)=>replace(Shift.importJSO
 let rows, changes, duration, t = 0, metric = false, playing = false, frame = 0, last = 0;
 let eventPage = 0, selected = -1;
 const pageSize = 60;
+let baseline;
+function showBaseline() {
+  const {available,kept,rejected,rows:n,summaries,gaps} = baseline;
+  const demo = baseline.source === 'demo';
+  put('baselineLabel',demo ? 'Synthetic demo' : 'From recording');
+  put('kept',kept);
+  put('dropped',Object.values(rejected).reduce((a,b)=>a+b,0));
+  put('gapCount',gaps);
+  $('report').disabled = !kept;
+  const names = {gear:'Gear',rpm:'RPM',speed:'Speed',pedal:'Accelerator pedal',trans:'Transmission temperature'};
+  const missing = Object.keys(names).filter(k=>k!=='trans' && !available[k]).map(k=>names[k]);
+  put('coverage',Object.entries(names).map(([k,name])=>name+' '+available[k]+'/'+n).join('  ·  '));
+  const reasons = [];
+  if (missing.length) reasons.push('Missing readings for '+missing.join(', ')+'.');
+  if (rejected.gap) reasons.push(rejected.gap+' across gaps.');
+  if (rejected.skip) reasons.push(rejected.skip+' skipped a gear.');
+  if (rejected.unstable) reasons.push(rejected.unstable+' without two steady samples on each side.');
+  if (rejected.missing) reasons.push(rejected.missing+' missing speed, RPM or pedal position.');
+  if (!kept && !reasons.length) reasons.push('No changes between adjacent valid gear samples.');
+  put('issues',reasons.join(' '));
+  const unit = metric ? 'km/h' : 'mph';
+  const speed = v => fmt(metric?v*1.609344:v,1);
+  const temperature = c => c==null ? '—' : fmt(metric?c:c*1.8+32,1);
+  const rowsHTML = summaries.map(s=>
+    `<tr><th>${s.from} → ${s.to}</th><td>${s.pedalMin}–${s.pedalMax}%</td><td>${s.n}</td>
+    <td class="ice">${speed(s.medianMph)}</td><td>${speed(s.minMph)}–${speed(s.maxMph)}</td>
+    <td>${fmt(s.medianRPM)}</td><td>${temperature(s.medianTransC)} (${s.transCount})</td></tr>`
+  ).join('');
+  $('baselineTable').innerHTML = !kept ? '' :
+    `<table aria-label="Observed shifts by pedal band"><thead><tr><th>Shift</th><th>Pedal</th><th>Count</th>
+      <th>Median ${unit}</th><th>Range ${unit}</th><th>Median RPM</th><th>Trans °${metric?'C':'F'} (n)</th>
+    </tr></thead><tbody>${rowsHTML}</tbody></table>`;
+}
+on('report',()=>{
+  if (baseline.kept) saveJSON(baseline,'shift-baseline-'+baseline.source+'.json');
+});
+
 function openTrack(data,title,isDemo) {
   pause();
   rows = data;
   changes = gearChanges(rows);
+  baseline = shiftBaseline(rows,isDemo);
+  showBaseline();
   duration = rows[rows.length-1].t;
   $('scrub').max = duration;
   put('hudSource',isDemo ? 'Simulated readings' : 'Recorded readings');
@@ -789,6 +903,7 @@ on('demo',()=>{notice(); openTrack(sampleDrive(),'Synthetic drive',true);});
 for (const id of ['us','metric']) on(id,()=>{
   metric = id === 'metric';
   toggle('us','metric',!metric);
+  showBaseline();
   seek(t);
 });
 $('scrub').oninput = ()=>{pause();seek(+$('scrub').value);};
